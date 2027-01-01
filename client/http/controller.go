@@ -72,7 +72,11 @@ func (c *Controller) Reload(ctx *httppkg.Context) (any, error) {
 	strictConfigMode := false
 	strictStr := ctx.Query("strictConfig")
 	if strictStr != "" {
-		strictConfigMode, _ = strconv.ParseBool(strictStr)
+		var err error
+		strictConfigMode, err = strconv.ParseBool(strictStr)
+		if err != nil {
+			return nil, httppkg.NewError(http.StatusBadRequest, fmt.Sprintf("invalid strictConfig value %q: must be a boolean", strictStr))
+		}
 	}
 
 	if err := c.manager.ReloadFromFile(strictConfigMode); err != nil {

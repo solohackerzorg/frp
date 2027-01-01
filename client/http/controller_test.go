@@ -267,6 +267,48 @@ func TestReloadErrorMapping(t *testing.T) {
 	}
 }
 
+func TestReloadStrictConfigParsing(t *testing.T) {
+	tests := []struct {
+		name         string
+		url          string
+		expectedCode int
+		expectedCall bool
+		expectedArg  bool
+	}{
+		{name: "absent", url: "/api/reload", expectedCall: true},
+		{name: "true", url: "/api/reload?strictConfig=true", expectedCall: true, expectedArg: true},
+		{name: "false", url: "/api/reload?strictConfig=false", expectedCall: true},
+		{name: "invalid", url: "/api/reload?strictConfig=yes", expectedCode: http.StatusBadRequest},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			called := false
+			var gotStrict bool
+			controller := &Controller{
+				manager: &fakeConfigManager{reloadFromFileFn: func(strict bool) error {
+					called = true
+					gotStrict = strict
+					return nil
+				}},
+			}
+			ctx := httppkg.NewContext(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, tc.url, nil))
+			_, err := controller.Reload(ctx)
+			if tc.expectedCode != 0 {
+				assertHTTPCode(t, err, tc.expectedCode)
+			} else if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if called != tc.expectedCall {
+				t.Fatalf("ReloadFromFile called = %v, want %v", called, tc.expectedCall)
+			}
+			if called && gotStrict != tc.expectedArg {
+				t.Fatalf("strict = %v, want %v", gotStrict, tc.expectedArg)
+			}
+		})
+	}
+}
+
 func TestStoreProxyErrorMapping(t *testing.T) {
 	tests := []struct {
 		name         string
